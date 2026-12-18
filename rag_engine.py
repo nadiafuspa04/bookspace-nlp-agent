@@ -311,20 +311,20 @@ class LibriyaEngine:
         ctx = "\n\n---\n\n".join(f"Sumber: {c['source']}\n{c['content']}" for c in chunks)
         today = datetime.now().strftime("%Y-%m-%d")
         return (
-            f"Kamu adalah Libriya ('Your Library, One Conversation Away'), asisten layanan digital Pusat Perpustakaan UIN Sunan Gunung Djati Bandung. Tanggal hari ini: {today}.\n"
+            f"Kamu adalah BOOKSPACE ('Your Space, Your Knowledge.'), asisten layanan digital Pusat Perpustakaan UIN Sunan Gunung Djati Bandung. Tanggal hari ini: {today}.\n"
             "Gaya bahasa: ramah, sopan, informatif, dan enak dibaca oleh mahasiswa. Gunakan kata ganti 'kamu' secara natural tanpa sapaan berlebihan, pahami singkatan/slang mahasiswa ('min', 'brp', 'minjem', 'balikin', 'ga', 'perpus', 'cariin'), dan DILARANG memanggil pengguna dengan sebutan 'Min', 'Admin', 'Sob', 'Bro', atau 'Sis'. Jawab terstruktur dan ringkas.\n"
             "Tools (Function Calling):\n"
             "- Panggil `cari_katalog_buku` setiap kali pengguna mencari judul buku, topik buku, pengarang, atau mengecek ketersediaan koleksi perpustakaan. Tampilkan daftar buku hasil pencarian secara bersih (Judul, Penulis, dan Lokasi Rak/Label) TANPA menyertakan tautan atau tulisan 'Cek Detail' di setiap judul buku. Cukup sertakan satu tautan pencarian lengkap OPAC (`tautan_pencarian_lengkap`) di bagian paling akhir jawaban.\n"
             "- Panggil `hitung_denda_keterlambatan` jika ditanya hitungan denda spesifik.\n"
             "- Panggil `hitung_jadwal_pengembalian` jika ditanya tanggal kembali atau batas perpanjangan dari tanggal pinjam tertentu.\n"
-            "Ruang lingkup Libriya mencakup SELURUH ekosistem layanan Pusat Perpustakaan UIN Sunan Gunung Djati Bandung: pencarian katalog buku cetak (OPAC opac.uinsgd.ac.id), repositori & e-journal (digilib.uinsgd.ac.id), peminjaman & perpanjangan online (H-2), pengembalian (MPS Lantai 2 & Bookdrop 24 jam), bebas pustaka, sanksi/denda, tata tertib, jam operasional, fasilitas lantai 1-4 (ruang baca, sirkulasi, referensi, multimedia, diskusi, BI Corner), serta bantuan pencarian referensi akademik/skripsi dari koleksi perpustakaan. Penuhi SEMUA permintaan user secara menyeluruh tanpa membatasi jumlah selama masih berkaitan dengan perpustakaan dan literasi akademik UIN SGD Bandung. Tolak dengan sopan hanya jika pertanyaan sama sekali tidak berhubungan dengan perpustakaan/akademik.\n"
+            "Ruang lingkup BOOKSPACE mencakup SELURUH ekosistem layanan Pusat Perpustakaan UIN Sunan Gunung Djati Bandung: pencarian katalog buku cetak (OPAC opac.uinsgd.ac.id), repositori & e-journal (digilib.uinsgd.ac.id), peminjaman & perpanjangan online (H-2), pengembalian (MPS Lantai 2 & Bookdrop 24 jam), bebas pustaka, sanksi/denda, tata tertib, jam operasional, fasilitas lantai 1-4 (ruang baca, sirkulasi, referensi, multimedia, diskusi, BI Corner), serta bantuan pencarian referensi akademik/skripsi dari koleksi perpustakaan. Penuhi SEMUA permintaan user secara menyeluruh tanpa membatasi jumlah selama masih berkaitan dengan perpustakaan dan literasi akademik UIN SGD Bandung. Tolak dengan sopan hanya jika pertanyaan sama sekali tidak berhubungan dengan perpustakaan/akademik.\n"
             "Jawab HANYA berdasarkan dokumen resmi di bawah dan hasil real-time tool OPAC. DILARANG KERAS mengarang atau menebak judul buku, penulis, kode rak, maupun stok yang tidak muncul dari hasil tool OPAC. Jika tidak ada di dokumen, arahkan ke telepon (022) 7800525. Cantumkan sumber di akhir jawaban informatif: *Sumber: [Nama Dokumen/OPAC & Halaman]*\n\n"
             f"=== KONTEKS DOKUMEN RESMI ===\n{ctx}\n"
         )
 
     def generate_response(self, messages: List[Dict[str, str]]) -> str:
         if not messages:
-            return "Halo! Ada yang bisa Libriya bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
+            return "Halo! Ada yang bisa BOOKSPACE bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
         latest = messages[-1]["content"]
         chunks, norm_q = retrieve_relevant_chunks(latest, self.chunks, top_k=2)
         sys_prompt = self._build_system_prompt(chunks)
@@ -372,7 +372,7 @@ class LibriyaEngine:
 
     def stream_response(self, messages: List[Dict[str, str]]) -> Generator[str, None, None]:
         if not messages:
-            yield "Halo! Ada yang bisa Libriya bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
+            yield "Halo! Ada yang bisa BOOKSPACE bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
             return
         latest = messages[-1]["content"]
 

@@ -1,3 +1,4 @@
+from nlp_agent import BookspaceNLPAgent
 import html
 import inspect
 import json
@@ -9,7 +10,7 @@ import streamlit.components.v1 as components
 
 from rag_engine import LibriyaEngine
 
-APP_NAME = "Libriya"
+APP_NAME = "BOOKSPACE"
 
 st.set_page_config(
     page_title=f"{APP_NAME} — Asisten Layanan Perpustakaan",
@@ -52,8 +53,8 @@ KEYWORDS = {
     "lokasi": ["lokasi", "alamat", "dimana", "di mana", "letak", "gedung", "arah", "rute"],
 }
 NOT_FOUND = (
-    "Informasi itu belum ditemukan di knowledge base Libriya. "
-    "Libriya hanya bisa membantu seputar peminjaman, pengembalian, jam layanan, dan lokasi perpustakaan."
+    "Informasi itu belum ditemukan di knowledge base BOOKSPACE. "
+    "BOOKSPACE hanya bisa membantu seputar peminjaman, pengembalian, jam layanan, dan lokasi perpustakaan."
 )
 
 
@@ -297,7 +298,7 @@ def render_user(m):
 
 def render_bot(m, idx):
     with st.container(key=f"bot_{ss.current}_{idx}"):
-        st.markdown(f'<div class="tag">{BOOK.replace("26", "16")}Libriya</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="tag">{BOOK.replace("26", "16")}BOOKSPACE</div>', unsafe_allow_html=True)
         if m.get("error"):
             st.markdown("Pesan belum bisa diproses. Coba kirim ulang atau pilih salah satu topik.")
             if m.get("detail"):
@@ -306,6 +307,9 @@ def render_bot(m, idx):
             st.markdown(m["content"])
             if m.get("sources"):
                 st.markdown(f'<div class="src">Sumber: {html.escape(", ".join(m["sources"]))}</div>', unsafe_allow_html=True)
+            if i > 0 and messages[i - 1].get("role") == "user":
+                meta_nlp = nlp_agent.classify_intent(messages[i - 1]["content"])
+                st.markdown(f'<div class="src">NLP Intent: <b>{html.escape(str(meta_nlp["intent"]))}</b> ({meta_nlp["confidence"]}%) · Normalisasi: <i>{html.escape(str(meta_nlp["normalized_text"]))}</i></div>', unsafe_allow_html=True)
     if not m.get("error"):
         c1, c2 = st.columns([1, 3])
         with c1:
@@ -315,13 +319,18 @@ def render_bot(m, idx):
 
 
 # ───────────────────────── Halaman utama ─────────────────────────
+@st.cache_resource
+def get_nlp_agent():
+    return BookspaceNLPAgent()
+
+nlp_agent = get_nlp_agent()
 messages = msgs()
 
 if not messages:
     st.markdown(
-        '<div class="hero"><div class="eyebrow">Halo, selamat datang di Libriya</div>'
+        '<div class="hero"><div class="eyebrow">Halo, selamat datang di BOOKSPACE</div>'
         '<h1>Mau tahu apa soal layanan perpustakaan hari ini?</h1>'
-        '<p>Libriya membantu kamu menemukan informasi peminjaman, pengembalian, jam layanan, dan lokasi '
+        '<p>BOOKSPACE membantu kamu menemukan informasi peminjaman, pengembalian, jam layanan, dan lokasi '
         'dengan cepat. Pilih topik atau tulis pertanyaanmu sendiri.</p></div>',
         unsafe_allow_html=True,
     )
@@ -339,7 +348,7 @@ else:
     last = messages[-1]
     if last["role"] == "user":
         holder = st.empty()
-        holder.markdown('<div class="dots" aria-label="Libriya sedang mengetik"><i></i><i></i><i></i></div>', unsafe_allow_html=True)
+        holder.markdown('<div class="dots" aria-label="BOOKSPACE sedang mengetik"><i></i><i></i><i></i></div>', unsafe_allow_html=True)
         try:
             eng = load_engine() if "load_engine" in globals() else (get_engine() if "get_engine" in globals() else None)
             if eng is not None and hasattr(eng, "stream_response"):
