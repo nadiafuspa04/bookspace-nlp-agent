@@ -67,13 +67,13 @@ def hitung_jadwal_pengembalian(tanggal_pinjam: str, role_pemustaka: str = "mahas
         "durasi_peminjaman_hari": 7,
     }
 
-def _cari_opac_online(kata_kunci: str, limit: int = 5) -> List[Dict[str, str]]:
+def _cari_opac_online(kata_kunci: str, limit: int = 30) -> List[Dict[str, str]]:
     """Mengambil hasil pencarian real-time dari OPAC Perpustakaan UIN SGD Bandung (SLiMS)."""
     encoded = quote_plus(kata_kunci.strip())
     url = f"https://uinsgd.ac.id{encoded}&search=search"
     headers = {"User-Agent": "Mozilla/5.0 (Libriya-UINSGD-Assistant)"}
 
-    resp = requests.get(url, headers=headers, timeout=8)
+    resp = requests.get(url, headers=headers, timeout=2)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
 
@@ -219,7 +219,7 @@ class LibriyaEngine:
             raise ValueError("GEMINI_API_KEY belum diatur di .env")
         self.client = genai.Client(api_key=api_key)
         self.chunks = load_knowledge_chunks("data")
-        self.models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+        self.models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
         self.tools = [
             hitung_denda_keterlambatan,
             hitung_jadwal_pengembalian,
