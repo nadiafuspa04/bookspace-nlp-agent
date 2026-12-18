@@ -142,7 +142,7 @@ def cari_katalog_buku(kata_kunci: str) -> dict:
     url_pencarian = f"https://uinsgd.ac.id{encoded}&search=search"
 
     try:
-        hasil_opac = _cari_opac_online(kata_kunci, limit=5)
+        hasil_opac = _cari_opac_online(kata_kunci, limit=50)
         if hasil_opac:
             return {
                 "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung (Live)",
