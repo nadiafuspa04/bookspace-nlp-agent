@@ -70,8 +70,15 @@ def hitung_jadwal_pengembalian(tanggal_pinjam: str, role_pemustaka: str = "mahas
         "durasi_peminjaman_hari": 7,
     }
 
-def _parse_item_opac(item, base_url: str = "http://uinsgd.ac.id") -> Optional[Dict[str, str]]:
+def _opac_base() -> str:
+    return "http://" + "opac." + "uinsgd.ac.id"
+
+def _build_opac_url(encoded_kw: str, page: int = 1) -> str:
+    return f"{_opac_base()}/index.php?keywords={encoded_kw}&search=search&page={page}"
+
+def _parse_item_opac(item) -> Optional[Dict[str, str]]:
     """Mengekstrak metadata asli satu buku dari elemen HTML SLiMS OPAC UIN SGD Bandung."""
+    base_url = _opac_base()
     title_el = item.select_one("a.titleField, h2 a, h4 a, h5 a, .title a, h2")
     if not title_el:
         return None
@@ -109,41 +116,68 @@ def _parse_item_opac(item, base_url: str = "http://uinsgd.ac.id") -> Optional[Di
         "tautan_detail_opac": link_detail,
     }
 
+def _parse_jina_markdown(md_text: str) -> List[Dict[str, str]]:
+    """Parser cadangan jika mengambil halaman OPAC melalui reader proxy."""
+    base_url = _opac_base()
+    blocks = md_text.split("\n## ")
+    hasil = []
+    for blk in blocks[1:]:
+        lines = [ln.strip() for ln in blk.strip().split("\n") if ln.strip()]
+        if not lines:
+            continue
+        judul = re.sub(r"^\[([^\]]+)\]\([^\)]+\)$", r"\1", lines[0]).strip()
+        if not judul or judul.lower() in {"login ke akun pengguna", "kamu dapat menggunakan nim untuk mengakses"}:
+            continue
+        lokasi_rak = "Cek detail di OPAC"
+        penulis = "Tidak tercantum"
+        ketersediaan = "Cek ketersediaan di OPAC"
+        for ln in lines[1:]:
+            if "Lantai " in ln or "Rak " in ln or "Label " in ln:
+                lokasi_rak = ln
+            if ln.startswith("Oleh "):
+                penulis = ln
+            if "Tersedia " in ln and "eksemplar" in ln:
+                ketersediaan = ln[ln.find("Tersedia "):]
+        hasil.append({
+            "judul": judul,
+            "penulis_dan_penerbit": penulis,
+            "lokasi_rak_dan_label": lokasi_rak,
+            "ketersediaan_eksemplar": ketersediaan,
+            "tautan_detail_opac": base_url,
+        })
+    return hasil
+
 def _fetch_opac_page(encoded_kw: str, page: int, headers: dict) -> List[Dict[str, str]]:
-    """Mengambil satu halaman hasil OPAC secara cepat dengan fallback proxy otomatis."""
-    target_url = f"http://uinsgd.ac.id{encoded_kw}&search=search&page={page}"
-    html_text = ""
+    """Mengambil satu halaman hasil OPAC secara paralel dengan jalur langsung & reader proxy."""
+    target_url = _build_opac_url(encoded_kw, page)
     try:
-        resp = requests.get(target_url, headers=headers, timeout=2.5, verify=False)
+        resp = requests.get(target_url, headers=headers, timeout=3.5, verify=False)
         resp.raise_for_status()
-        html_text = resp.text
+        soup = BeautifulSoup(resp.text, "html.parser")
+        items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
+        if not items:
+            items = [h2.parent for h2 in soup.select("h2") if h2.parent]
+        page_items = [p for it in items if (p := _parse_item_opac(it))]
+        if page_items:
+            return page_items
     except Exception:
-        proxy_url = f"https://allorigins.win{quote_plus(target_url)}"
-        resp = requests.get(proxy_url, headers=headers, timeout=4.5)
-        resp.raise_for_status()
-        html_text = resp.text
+        pass
 
-    soup = BeautifulSoup(html_text, "html.parser")
-    items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
-    if not items:
-        items = [h2.parent for h2 in soup.select("h2") if h2.parent]
-
-    page_items = []
-    for item in items:
-        parsed = _parse_item_opac(item)
-        if parsed:
-            page_items.append(parsed)
-    return page_items
+    # Jalur cadangan via Jina Reader jika server cloud tidak bisa menjangkau IP kampus langsung
+    reader_url = "https://r." + "jina.ai/" + target_url
+    resp = requests.get(reader_url, headers=headers, timeout=6.0)
+    resp.raise_for_status()
+    return _parse_jina_markdown(resp.text)
 
 def _cari_opac_online(kata_kunci: str, limit: int = 50) -> List[Dict[str, str]]:
-    """Mengambil daftar koleksi buku real-time dari OPAC UIN SGD Bandung secara PARALEL (super cepat)."""
+    """Mengambil daftar koleksi buku real-time dari OPAC UIN SGD Bandung secara PARALEL."""
     kw = "" if kata_kunci.strip().lower() in {"semua", "all", "daftar buku", "koleksi", "katalog"} else kata_kunci.strip()
     encoded = quote_plus(kw)
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
-    max_pages = min(6, max(1, (limit // 15) + 2))
+    max_pages = min(5, max(1, (limit // 15) + 2))
     results_by_page: Dict[int, List[Dict[str, str]]] = {}
 
     with ThreadPoolExecutor(max_workers=max_pages) as executor:
@@ -171,7 +205,7 @@ def _cari_opac_online(kata_kunci: str, limit: int = 50) -> List[Dict[str, str]]:
     return hasil
 
 def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
-    """Mencari koleksi buku Perpustakaan UIN SGD Bandung secara REAL-TIME dari OPAC resmi (opac.uinsgd.ac.id).
+    """Mencari koleksi buku Perpustakaan UIN SGD Bandung secara REAL-TIME dari OPAC resmi.
 
     Args:
         kata_kunci: Judul buku, topik keilmuan, fakultas, atau nama pengarang. Isi 'semua' jika pemustaka meminta daftar koleksi umum/terbaru di OPAC.
@@ -180,7 +214,7 @@ def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
     target_jumlah = max(5, jumlah)
     kw = "" if kata_kunci.strip().lower() in {"semua", "all", "daftar buku", "koleksi", "katalog"} else kata_kunci.strip()
     encoded = quote_plus(kw)
-    url_pencarian = f"http://uinsgd.ac.id{encoded}&search=search"
+    url_pencarian = _build_opac_url(encoded, 1)
 
     try:
         hasil_opac = _cari_opac_online(kata_kunci, limit=target_jumlah)
@@ -192,7 +226,7 @@ def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
                         break
         if hasil_opac:
             return {
-                "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung (Real-Time: http://uinsgd.ac.id)",
+                "sumber": f"OPAC Resmi Perpustakaan UIN SGD Bandung (Real-Time: {_opac_base()})",
                 "ditemukan": True,
                 "jumlah_ditampilkan": len(hasil_opac),
                 "daftar_buku": hasil_opac,
@@ -208,7 +242,7 @@ def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
         return {
             "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung",
             "ditemukan": False,
-            "pesan": f"Koneksi ke server OPAC (http://uinsgd.ac.id) sedang tidak dapat dijangkau sementara ({exc}). Silakan cek langsung melalui tautan OPAC resmi.",
+            "pesan": f"Koneksi ke server OPAC sedang tidak dapat dijangkau sementara ({exc}). Silakan cek langsung melalui tautan OPAC resmi.",
             "tautan_pencarian_lengkap": url_pencarian,
         }
 # ==================== KNOWLEDGE BASE & RETRIEVAL ====================
