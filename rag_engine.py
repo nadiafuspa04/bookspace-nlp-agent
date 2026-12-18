@@ -184,6 +184,12 @@ def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
 
     try:
         hasil_opac = _cari_opac_online(kata_kunci, limit=target_jumlah)
+        if not hasil_opac and len(kw.split()) > 1:
+            for sub_kw in reversed(kw.split()):
+                if len(sub_kw) >= 4:
+                    hasil_opac = _cari_opac_online(sub_kw, limit=target_jumlah)
+                    if hasil_opac:
+                        break
         if hasil_opac:
             return {
                 "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung (Real-Time: http://uinsgd.ac.id)",
