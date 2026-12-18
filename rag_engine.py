@@ -226,7 +226,6 @@ class LibriyaEngine:
             cari_katalog_buku,
         ]
 
-        python
     def _build_system_prompt(self, chunks: List[Dict[str, object]]) -> str:
         ctx = "\n\n---\n\n".join(f"Sumber: {c['source']}\n{c['content']}" for c in chunks)
         today = datetime.now().strftime("%Y-%m-%d")
