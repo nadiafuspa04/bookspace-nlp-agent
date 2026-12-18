@@ -1,29 +1,23 @@
-# 📗 Libriya — Asisten Layanan Perpustakaan UIN SGD Bandung
 
-> **"Your Library, One Conversation Away."**
+📗 BOOKSPACE — NLP Agent Layanan Perpustakaan UIN SGD Bandung
 
-**Libriya** adalah chatbot asisten virtual berbasis *Retrieval-Augmented Generation* (RAG) dan model **Gemini** yang dirancang untuk membantu sivitas akademika memperoleh informasi layanan **Pusat Perpustakaan UIN Sunan Gunung Djati Bandung** secara cepat, akurat, dan natural menggunakan bahasa Indonesia sehari-hari (termasuk singkatan dan bahasa *slang*).
+"Your Space, Your Knowledge."
+BOOKSPACE adalah implementasi Natural Language Processing (NLP) Agent berbahasa Indonesia yang dibangun menggunakan Python, Pre-trained Transformer (indobenchmark/indobert-base-p1), dan arsitektur Retrieval-Augmented Generation (RAG) untuk membantu mahasiswa serta sivitas akademika mengakses informasi layanan dan katalog koleksi Pusat Perpustakaan UIN Sunan Gunung Djati Bandung secara real-time.
 
----
+🧠 Desain & Arsitektur NLP Agent
 
-## 🎯 Ruang Lingkup Layanan
-
-Libriya berfokus secara ketat pada **4 layanan utama** berdasarkan *Panduan Informasi Layanan Perpustakaan UIN SGD Bandung (2023)*:
-
-1. **Peminjaman Buku** — Syarat keanggotaan, identitas KTM, batas maksimal eksemplar, durasi pinjam, perpanjangan, dan langkah transaksi mandiri via mesin *Multi Purpose Station* (MPS).
-2. **Pengembalian Buku** — Prosedur pengembalian lewat mesin MPS (Lantai 2) maupun mesin *Bookdrop* 24 jam, ketentuan keterlambatan, denda (SK Rektor), dan sanksi kehilangan koleksi.
-3. **Jam Operasional Perpustakaan** — Jadwal layanan hari kerja, akhir pekan (Sabtu), dan hari libur (Minggu).
-4. **Lokasi Perpustakaan** — Alamat lengkap kampus, spesifikasi gedung 4 lantai, serta letak ruang sirkulasi dan fasilitas pengembalian mandiri.
-
----
-
-## ✨ Fitur Utama
-
-- **Pemahaman Bahasa Sehari-hari (*Slang Normalization*):** Prapemrosesan teks untuk mengenali singkatan dan bahasa informal (contoh: *"min"*, *"brp"*, *"minjem"*, *"balikin"*, *"ga"*, *"perpus"*).
-- **RAG Berbasis Dokumen Resmi & Metadata Halaman:** Mengambil konteks yang relevan dari pedoman resmi perpustakaan dan menyertakan referensi halaman sumber di setiap jawaban informatif.
-- **Anti-Halusinasi & Pembatasan Topik (*Guardrails*):** Menolak secara sopan pertanyaan di luar 4 ruang lingkup layanan perpustakaan dan mengarahkan ke kontak resmi petugas jika informasi tidak tercantum di pedoman.
-- **Respons *Streaming* Cepat & Caching:** Menggunakan `@st.cache_resource` dan *streaming token* agar jawaban tampil langsung tanpa *full-page reload* yang mengganggu.
-- **Antarmuka Editorial Modern:** Desain bertema *cream* dan *forest green* dengan tipografi *Playfair Display* & *Inter*, dilengkapi riwayat sesi obrolan di *sidebar*, kartu topik cepat, serta *toggle* **Mode Terang / Mode Gelap**.
-
-
-- *Panduan Informasi Layanan Perpustakaan UIN Sunan Gunung Djati Bandung (2023)* — Pusat Perpustakaan UIN SGD Bandung, Jl. Raya A.H. Nasution No. 105, Cibiru, Bandung.
+Berbeda dengan chatbot berbasis aturan statis, BOOKSPACE menerapkan alur pemrosesan bahasa alami (end-to-end NLP pipeline) yang terdiri dari empat tahapan utama:
+1. Text Preprocessing & Slang Normalization (nlp_agent.py)
+	• Melakukan case folding, pembersihan karakter non-alfanumerik, tokenisasi, dan normalisasi bahasa informal/singkatan mahasiswa (seperti "minjem", "balikin", "brp", "gmn", "perpus", "cariin") menjadi bentuk baku sebelum diproses model.
+2. Pre-trained Transformer Intent Classification (indobenchmark/indobert-base-p1)
+	• Menggunakan tokenisasi WordPiece dan ekstraksi representasi vektor [CLS] dari pre-trained model IndoBERT untuk menghitung kemiripan semantik (cosine similarity) dan mengklasifikasikan maksud pertanyaan pengguna ke dalam 6 kelas intent beserta confidence score (%):
+		• pencarian_katalog_opac — Penelusuran judul buku, pengarang, kode panggil/rak, dan stok eksemplar.
+		• prosedur_peminjaman — Syarat keanggotaan, identitas KTM, kuota pinjam, dan transaksi mandiri via mesin MPS.
+		• pengembalian_perpanjangan — Pengembalian via MPS (Lantai 2), Bookdrop 24 jam, dan perpanjangan online (H-2).
+		• denda_sanksi — Ketentuan keterlambatan, tarif denda harian (SK Rektor), sanksi kehilangan buku, dan bebas pustaka.
+		• jam_operasional — Jadwal layanan hari kerja, akhir pekan (Sabtu), dan hari libur nasional.
+		• lokasi_fasilitas — Alamat kampus serta pembagian ruang layanan Lantai 1 hingga Lantai 4.
+3. Agentic Action & Real-Time OPAC Retrieval (rag_engine.py)
+	• Berdasarkan hasil deteksi intent dan ekstraksi entitas (kata kunci topik & jumlah koleksi), agen mengeksekusi penarikan data paralel secara real-time dari katalog resmi SLiMS OPAC Perpustakaan UIN SGD Bandung (http://opac.uinsgd.ac.id) atau mengambil konteks dokumen panduan resmi untuk mencegah halusinasi (grounded generation).
+4. Transparent NLP UI & Evaluation Notebook (app.py & nlp_agent_bookspace.ipynb)
+	• Antarmuka web interaktif berbasis Streamlit yang menampilkan hasil NLP Intent, Confidence Score, dan Normalisasi Teks di setiap respons percakapan, dilengkapi notebook evaluasi metrik klasifikasi.
