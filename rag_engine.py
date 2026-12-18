@@ -231,7 +231,7 @@ class LibriyaEngine:
             raise ValueError("GEMINI_API_KEY belum diatur di .env")
         self.client = genai.Client(api_key=api_key)
         self.chunks = load_knowledge_chunks("data")
-        self.models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+        self.models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
         self.tools = [
             hitung_denda_keterlambatan,
             hitung_jadwal_pengembalian,
