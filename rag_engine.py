@@ -74,7 +74,7 @@ def _opac_base() -> str:
     return "http://" + "opac." + "uinsgd.ac.id"
 
 def _build_opac_url(encoded_kw: str, page: int = 1) -> str:
-    return f"{_opac_base()}/index.php?keywords={encoded_kw}&search=search&page={page}"
+    return f"{_opac_base()}/index.php?keywords={encoded_kw}&search=Cari&page={page}"
 
 def _parse_item_opac(item) -> Optional[Dict[str, str]]:
     """Mengekstrak metadata asli satu buku dari elemen HTML SLiMS OPAC UIN SGD Bandung."""
@@ -113,7 +113,7 @@ def _parse_item_opac(item) -> Optional[Dict[str, str]]:
         "penulis_dan_penerbit": penulis,
         "lokasi_rak_dan_label": lokasi_rak,
         "ketersediaan_eksemplar": ketersediaan,
-        "tautan_detail_opac": link_detail,
+        
     }
 
 def _parse_jina_markdown(md_text: str) -> List[Dict[str, str]]:
@@ -143,7 +143,7 @@ def _parse_jina_markdown(md_text: str) -> List[Dict[str, str]]:
             "penulis_dan_penerbit": penulis,
             "lokasi_rak_dan_label": lokasi_rak,
             "ketersediaan_eksemplar": ketersediaan,
-            "tautan_detail_opac": base_url,
+            
         })
     return hasil
 
@@ -151,7 +151,7 @@ def _fetch_opac_page(encoded_kw: str, page: int, headers: dict) -> List[Dict[str
     """Mengambil satu halaman hasil OPAC secara paralel dengan jalur langsung & reader proxy."""
     target_url = _build_opac_url(encoded_kw, page)
     try:
-        resp = requests.get(target_url, headers=headers, timeout=3.5, verify=False)
+        resp = requests.get(target_url, headers=headers, timeout=0.8, verify=False)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
         items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
@@ -165,7 +165,7 @@ def _fetch_opac_page(encoded_kw: str, page: int, headers: dict) -> List[Dict[str
 
     # Jalur cadangan via Jina Reader jika server cloud tidak bisa menjangkau IP kampus langsung
     reader_url = "https://r." + "jina.ai/" + target_url
-    resp = requests.get(reader_url, headers=headers, timeout=6.0)
+    resp = requests.get(reader_url, headers=headers, timeout=4.0)
     resp.raise_for_status()
     return _parse_jina_markdown(resp.text)
 
@@ -177,7 +177,7 @@ def _cari_opac_online(kata_kunci: str, limit: int = 50) -> List[Dict[str, str]]:
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
-    max_pages = min(5, max(1, (limit // 15) + 2))
+    max_pages = min(3, max(1, (limit // 20) + 1))
     results_by_page: Dict[int, List[Dict[str, str]]] = {}
 
     with ThreadPoolExecutor(max_workers=max_pages) as executor:
@@ -306,7 +306,7 @@ class LibriyaEngine:
             f"Kamu adalah Libriya ('Your Library, One Conversation Away'), asisten layanan digital Pusat Perpustakaan UIN Sunan Gunung Djati Bandung. Tanggal hari ini: {today}.\n"
             "Gaya bahasa: ramah, sopan, informatif, dan enak dibaca oleh mahasiswa. Gunakan kata ganti 'kamu' secara natural tanpa sapaan berlebihan, pahami singkatan/slang mahasiswa ('min', 'brp', 'minjem', 'balikin', 'ga', 'perpus', 'cariin'), dan DILARANG memanggil pengguna dengan sebutan 'Min', 'Admin', 'Sob', 'Bro', atau 'Sis'. Jawab terstruktur dan ringkas.\n"
             "Tools (Function Calling):\n"
-            "- Panggil `cari_katalog_buku` setiap kali pengguna mencari judul buku, topik buku, pengarang, atau mengecek ketersediaan koleksi perpustakaan. Tampilkan daftar buku hasil pencarian beserta kode panggil/rak dan sertakan tautan pencarian lengkap OPAC (`tautan_pencarian_lengkap`).\n"
+            "- Panggil `cari_katalog_buku` setiap kali pengguna mencari judul buku, topik buku, pengarang, atau mengecek ketersediaan koleksi perpustakaan. Tampilkan daftar buku hasil pencarian secara bersih (Judul, Penulis, dan Lokasi Rak/Label) TANPA menyertakan tautan atau tulisan "(Cek Detail)" di setiap judul buku. Cukup sertakan satu tautan pencarian lengkap OPAC (`tautan_pencarian_lengkap`) di bagian paling akhir jawaban.\n"
             "- Panggil `hitung_denda_keterlambatan` jika ditanya hitungan denda spesifik.\n"
             "- Panggil `hitung_jadwal_pengembalian` jika ditanya tanggal kembali atau batas perpanjangan dari tanggal pinjam tertentu.\n"
             "Ruang lingkup Libriya mencakup SELURUH ekosistem layanan Pusat Perpustakaan UIN Sunan Gunung Djati Bandung: pencarian katalog buku cetak (OPAC opac.uinsgd.ac.id), repositori & e-journal (digilib.uinsgd.ac.id), peminjaman & perpanjangan online (H-2), pengembalian (MPS Lantai 2 & Bookdrop 24 jam), bebas pustaka, sanksi/denda, tata tertib, jam operasional, fasilitas lantai 1-4 (ruang baca, sirkulasi, referensi, multimedia, diskusi, BI Corner), serta bantuan pencarian referensi akademik/skripsi dari koleksi perpustakaan. Penuhi SEMUA permintaan user secara menyeluruh tanpa membatasi jumlah selama masih berkaitan dengan perpustakaan dan literasi akademik UIN SGD Bandung. Tolak dengan sopan hanya jika pertanyaan sama sekali tidak berhubungan dengan perpustakaan/akademik.\n"
@@ -318,7 +318,7 @@ class LibriyaEngine:
         if not messages:
             return "Halo! Ada yang bisa Libriya bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
         latest = messages[-1]["content"]
-        chunks, norm_q = retrieve_relevant_chunks(latest, self.chunks, top_k=4)
+        chunks, norm_q = retrieve_relevant_chunks(latest, self.chunks, top_k=2)
         sys_prompt = self._build_system_prompt(chunks)
         contents = []
         for idx, m in enumerate(messages[-8:]):
