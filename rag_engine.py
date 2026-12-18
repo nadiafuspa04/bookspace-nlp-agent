@@ -1,4 +1,7 @@
-﻿import csv
+﻿from concurrent.futures import ThreadPoolExecutor, as_completed
+import urllib3
+urllib3.disable_warnings()
+import csv
 import difflib
 import os
 import re
@@ -106,47 +109,65 @@ def _parse_item_opac(item, base_url: str = "http://uinsgd.ac.id") -> Optional[Di
         "tautan_detail_opac": link_detail,
     }
 
+def _fetch_opac_page(encoded_kw: str, page: int, headers: dict) -> List[Dict[str, str]]:
+    """Mengambil satu halaman hasil OPAC secara cepat dengan fallback proxy otomatis."""
+    target_url = f"http://uinsgd.ac.id{encoded_kw}&search=search&page={page}"
+    html_text = ""
+    try:
+        resp = requests.get(target_url, headers=headers, timeout=2.5, verify=False)
+        resp.raise_for_status()
+        html_text = resp.text
+    except Exception:
+        proxy_url = f"https://allorigins.win{quote_plus(target_url)}"
+        resp = requests.get(proxy_url, headers=headers, timeout=4.5)
+        resp.raise_for_status()
+        html_text = resp.text
+
+    soup = BeautifulSoup(html_text, "html.parser")
+    items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
+    if not items:
+        items = [h2.parent for h2 in soup.select("h2") if h2.parent]
+
+    page_items = []
+    for item in items:
+        parsed = _parse_item_opac(item)
+        if parsed:
+            page_items.append(parsed)
+    return page_items
+
 def _cari_opac_online(kata_kunci: str, limit: int = 50) -> List[Dict[str, str]]:
-    """Mengambil daftar koleksi buku real-time langsung dari server OPAC UIN SGD Bandung (SLiMS)."""
+    """Mengambil daftar koleksi buku real-time dari OPAC UIN SGD Bandung secara PARALEL (super cepat)."""
     kw = "" if kata_kunci.strip().lower() in {"semua", "all", "daftar buku", "koleksi", "katalog"} else kata_kunci.strip()
     encoded = quote_plus(kw)
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
+    max_pages = min(6, max(1, (limit // 15) + 2))
+    results_by_page: Dict[int, List[Dict[str, str]]] = {}
+
+    with ThreadPoolExecutor(max_workers=max_pages) as executor:
+        future_to_page = {
+            executor.submit(_fetch_opac_page, encoded, page, headers): page
+            for page in range(1, max_pages + 1)
+        }
+        for future in as_completed(future_to_page):
+            pg = future_to_page[future]
+            try:
+                results_by_page[pg] = future.result()
+            except Exception:
+                results_by_page[pg] = []
+
     hasil: List[Dict[str, str]] = []
     seen_titles = set()
-    max_pages = max(1, (limit // 15) + 3)
-
-    for page in range(1, max_pages + 1):
-        if len(hasil) >= limit:
-            break
-        url = f"http://uinsgd.ac.id{encoded}&search=search&page={page}"
-        resp = requests.get(url, headers=headers, timeout=6)
-        resp.raise_for_status()
-        soup = BeautifulSoup(resp.text, "html.parser")
-
-        items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
-        if not items:
-            items = [h2.parent for h2 in soup.select("h2") if h2.parent]
-
-        added_in_page = 0
-        for item in items:
+    for pg in range(1, max_pages + 1):
+        for item in results_by_page.get(pg, []):
             if len(hasil) >= limit:
-                break
-            parsed = _parse_item_opac(item)
-            if not parsed:
-                continue
-            key = parsed["judul"].lower()
-            if key in seen_titles:
-                continue
-            seen_titles.add(key)
-            hasil.append(parsed)
-            added_in_page += 1
-
-        if added_in_page == 0:
-            break
-
+                return hasil
+            key = item["judul"].lower()
+            if key not in seen_titles:
+                seen_titles.add(key)
+                hasil.append(item)
     return hasil
 
 def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
@@ -181,7 +202,7 @@ def cari_katalog_buku(kata_kunci: str, jumlah: int = 30) -> dict:
         return {
             "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung",
             "ditemukan": False,
-            "pesan": f"Koneksi ke server OPAC (opac.uinsgd.ac.id) sedang tidak dapat dijangkau sementara ({exc}). Silakan cek langsung melalui tautan OPAC resmi.",
+            "pesan": f"Koneksi ke server OPAC (http://uinsgd.ac.id) sedang tidak dapat dijangkau sementara ({exc}). Silakan cek langsung melalui tautan OPAC resmi.",
             "tautan_pencarian_lengkap": url_pencarian,
         }
 # ==================== KNOWLEDGE BASE & RETRIEVAL ====================
