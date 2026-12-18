@@ -67,48 +67,67 @@ def hitung_jadwal_pengembalian(tanggal_pinjam: str, role_pemustaka: str = "mahas
         "durasi_peminjaman_hari": 7,
     }
 
-def _cari_opac_online(kata_kunci: str, limit: int = 30) -> List[Dict[str, str]]:
-    """Mengambil hasil pencarian real-time dari OPAC Perpustakaan UIN SGD Bandung (SLiMS)."""
+def _cari_opac_online(kata_kunci: str, limit: int = 100) -> List[Dict[str, str]]:
+    """Mengambil hasil pencarian real-time dari OPAC Perpustakaan UIN SGD Bandung (SLiMS) lintas halaman."""
     encoded = quote_plus(kata_kunci.strip())
-    url = f"https://uinsgd.ac.id{encoded}&search=search"
     headers = {"User-Agent": "Mozilla/5.0 (Libriya-UINSGD-Assistant)"}
-
-    resp = requests.get(url, headers=headers, timeout=2)
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
-
     hasil: List[Dict[str, str]] = []
-    # Struktur standar item bibliografi SLiMS OPAC
-    items = soup.select("div.item, div.biblioRecord, .result-item")
-    for item in items[:limit]:
-        title_el = item.select_one("a.titleField, h4 a, .title a")
-        if not title_el:
-            continue
-        judul = title_el.get_text(" ", strip=True)
-        href = title_el.get("href", "")
-        link_detail = href if href.startswith("http") else f"https://uinsgd.ac.id{href.lstrip('/')}"
+    seen_titles = set()
+    max_pages = max(1, (limit // 10) + 2)
 
-        author_el = item.select_one("div.author, .subItem, .author-name")
-        penulis = author_el.get_text(" ", strip=True) if author_el else "Tidak tercantum"
+    for page in range(1, max_pages + 1):
+        if len(hasil) >= limit:
+            break
+        url = f"https://uinsgd.ac.id{encoded}&search=search&page={page}"
+        resp = requests.get(url, headers=headers, timeout=4)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "html.parser")
 
-        call_el = item.select_one(".callNumber, .call-number")
-        kode_panggil = call_el.get_text(" ", strip=True) if call_el else "Cek detail OPAC"
+        items = soup.select("div.item, div.biblioRecord, .result-item, .card-body")
+        if not items:
+            break
 
-        avail_el = item.select_one(".availability, .avail-text, .badge")
-        ketersediaan = avail_el.get_text(" ", strip=True) if avail_el else "Tersedia di OPAC (klik tautan detail)"
+        added_in_page = 0
+        for item in items:
+            if len(hasil) >= limit:
+                break
+            title_el = item.select_one("a.titleField, h4 a, h5 a, .title a")
+            if not title_el:
+                continue
+            judul = title_el.get_text(" ", strip=True)
+            if not judul or judul.lower() in seen_titles:
+                continue
+            seen_titles.add(judul.lower())
 
-        hasil.append(
-            {
-                "judul": judul,
-                "penulis_info": penulis,
-                "kode_panggil": kode_panggil,
-                "ketersediaan": ketersediaan,
-                "tautan_opac": link_detail,
-            }
-        )
+            href = title_el.get("href", "")
+            link_detail = href if href.startswith("http") else f"https://opac.uinsgd.ac.id/{href.lstrip('/')}"
+
+            author_el = item.select_one("div.author, .subItem, .author-name, .authors")
+            penulis = author_el.get_text(" ", strip=True) if author_el else "Lihat detail OPAC"
+
+            call_el = item.select_one(".callNumber, .call-number")
+            kode_panggil = call_el.get_text(" ", strip=True) if call_el else "Lihat detail OPAC"
+
+            avail_el = item.select_one(".availability, .avail-text, .badge")
+            ketersediaan = avail_el.get_text(" ", strip=True) if avail_el else "Cek status di OPAC"
+
+            hasil.append(
+                {
+                    "judul": judul,
+                    "penulis_info": penulis,
+                    "kode_panggil": kode_panggil,
+                    "ketersediaan": ketersediaan,
+                    "tautan_opac": link_detail,
+                }
+            )
+            added_in_page += 1
+
+        if added_in_page == 0:
+            break
+
     return hasil
 
-def _cari_katalog_lokal(kata_kunci: str) -> dict:
+def _cari_katalog_lokal(kata_kunci: str, limit: int = 100) -> dict:
     """Fallback pencarian ke katalog CSV lokal jika OPAC online sedang tidak terjangkau."""
     csv_path = Path("data/katalog_buku.csv")
     if not csv_path.exists():
@@ -117,35 +136,39 @@ def _cari_katalog_lokal(kata_kunci: str) -> dict:
     hasil_cocok = []
     semua_judul = []
     query = kata_kunci.lower().strip()
+    kata_umum = {"semua", "daftar", "katalog", "koleksi", "buku", "rekomendasi", "populer", "judul"}
+    kata_kunci_bersih = [k for k in query.split() if len(k) > 2 and k not in kata_umum and not k.isdigit()]
 
     with csv_path.open(mode="r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             semua_judul.append(row["judul"])
             teks = f"{row['judul']} {row['penulis']} {row['kategori']}".lower()
-            if query in teks or any(k in teks for k in query.split() if len(k) > 3):
+            if not kata_kunci_bersih or query in teks or any(k in teks for k in kata_kunci_bersih):
                 hasil_cocok.append(row)
 
     if hasil_cocok:
-        return {"ditemukan": True, "daftar_buku": hasil_cocok[:5], "saran_judul_mirip": []}
+        return {"ditemukan": True, "total_ditemukan": len(hasil_cocok), "daftar_buku": hasil_cocok[:limit], "saran_judul_mirip": []}
 
-    saran = difflib.get_close_matches(kata_kunci, semua_judul, n=3, cutoff=0.3)
+    saran = difflib.get_close_matches(kata_kunci, semua_judul, n=5, cutoff=0.3)
     return {"ditemukan": False, "daftar_buku": [], "saran_judul_mirip": saran}
 
-def cari_katalog_buku(kata_kunci: str) -> dict:
-    """Mencari seluruh koleksi buku Perpustakaan UIN SGD Bandung melalui OPAC resmi secara real-time.
+def cari_katalog_buku(kata_kunci: str, jumlah: int = 50) -> dict:
+    """Mencari koleksi buku Perpustakaan UIN SGD Bandung melalui OPAC resmi secara real-time tanpa batasan ketat.
 
     Args:
-        kata_kunci: Judul buku, topik keilmuan, atau nama pengarang yang dicari pemustaka.
+        kata_kunci: Judul buku, topik keilmuan, fakultas, atau nama pengarang yang dicari pemustaka. Gunakan kata kunci umum seperti 'ilmu' atau 'islam' jika pemustaka meminta daftar koleksi secara acak/umum.
+        jumlah: Jumlah judul buku yang diminta pemustaka (isi sesuai angka yang diminta user, misalnya 20, 50, 100).
     """
+    target_jumlah = max(10, jumlah)
     encoded = quote_plus(kata_kunci.strip())
     url_pencarian = f"https://uinsgd.ac.id{encoded}&search=search"
 
     try:
-        hasil_opac = _cari_opac_online(kata_kunci, limit=50)
+        hasil_opac = _cari_opac_online(kata_kunci, limit=target_jumlah)
         if hasil_opac:
             return {
-                "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung (Live)",
+                "sumber": "OPAC Resmi Perpustakaan UIN SGD Bandung (Live - opac.uinsgd.ac.id)",
                 "ditemukan": True,
                 "jumlah_ditampilkan": len(hasil_opac),
                 "daftar_buku": hasil_opac,
@@ -154,12 +177,12 @@ def cari_katalog_buku(kata_kunci: str) -> dict:
     except Exception:
         pass
 
-    # Fallback ke data katalog lokal jika koneksi OPAC sedang terganggu/lambat
-    lokal = _cari_katalog_lokal(kata_kunci)
+    lokal = _cari_katalog_lokal(kata_kunci, limit=target_jumlah)
     if lokal["ditemukan"]:
         return {
             "sumber": "Katalog Koleksi Perpustakaan UIN SGD Bandung",
             "ditemukan": True,
+            "jumlah_ditampilkan": len(lokal["daftar_buku"]),
             "daftar_buku": lokal["daftar_buku"],
             "tautan_pencarian_lengkap": url_pencarian,
         }
@@ -171,7 +194,6 @@ def cari_katalog_buku(kata_kunci: str) -> dict:
         "saran_judul_mirip": lokal.get("saran_judul_mirip", []),
         "tautan_pencarian_lengkap": url_pencarian,
     }
-
 # ==================== KNOWLEDGE BASE & RETRIEVAL ====================
 def load_knowledge_chunks(data_dir: str = "data") -> List[Dict[str, object]]:
     base_path = Path(data_dir)
@@ -236,7 +258,7 @@ class LibriyaEngine:
             "- Panggil `cari_katalog_buku` setiap kali pengguna mencari judul buku, topik buku, pengarang, atau mengecek ketersediaan koleksi perpustakaan. Tampilkan daftar buku hasil pencarian beserta kode panggil/rak dan sertakan tautan pencarian lengkap OPAC (`tautan_pencarian_lengkap`).\n"
             "- Panggil `hitung_denda_keterlambatan` jika ditanya hitungan denda spesifik.\n"
             "- Panggil `hitung_jadwal_pengembalian` jika ditanya tanggal kembali atau batas perpanjangan dari tanggal pinjam tertentu.\n"
-            "Ruang lingkup Libriya mencakup 5 layanan utama Perpustakaan UIN SGD Bandung: (1) Pencarian Katalog Buku OPAC, (2) Peminjaman buku, (3) Pengembalian buku, (4) Jam operasional, dan (5) Lokasi perpustakaan. Tolak sopan topik di luar 5 layanan tersebut.\n"
+            "Ruang lingkup Libriya mencakup SELURUH ekosistem layanan Pusat Perpustakaan UIN Sunan Gunung Djati Bandung: pencarian katalog buku cetak (OPAC opac.uinsgd.ac.id), repositori & e-journal (digilib.uinsgd.ac.id), peminjaman & perpanjangan online (H-2), pengembalian (MPS Lantai 2 & Bookdrop 24 jam), bebas pustaka, sanksi/denda, tata tertib, jam operasional, fasilitas lantai 1-4 (ruang baca, sirkulasi, referensi, multimedia, diskusi, BI Corner), serta bantuan pencarian referensi akademik/skripsi dari koleksi perpustakaan. Penuhi SEMUA permintaan user secara menyeluruh tanpa membatasi jumlah selama masih berkaitan dengan perpustakaan dan literasi akademik UIN SGD Bandung. Tolak dengan sopan hanya jika pertanyaan sama sekali tidak berhubungan dengan perpustakaan/akademik.\n"
             "Jawab HANYA berdasarkan dokumen resmi di bawah dan hasil tool. Jika tidak ada di dokumen, arahkan ke telepon (022) 7800525. Cantumkan sumber di akhir jawaban informatif: *Sumber: [Nama Dokumen/OPAC & Halaman]*\n\n"
             f"=== KONTEKS DOKUMEN RESMI ===\n{ctx}\n"
         )
@@ -266,6 +288,7 @@ class LibriyaEngine:
                             system_instruction=sys_prompt,
                             tools=self.tools,
                             temperature=0.2,
+                        max_output_tokens=8192,
                         ),
                     )
                     if res.text:
