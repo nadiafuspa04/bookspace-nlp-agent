@@ -1,0 +1,51 @@
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 2 - Profil & Lokasi]
+- Nama Resmi: Pusat Perpustakaan Universitas Islam Negeri (UIN) Sunan Gunung Djati Bandung (peralihan dari Perpustakaan IAIN Sunan Gunung Djati Bandung yang didirikan 8 April 1968, sesuai SK Keppres Nomor 57 Tahun 2005).
+- Alamat Lokasi: Kampus UIN Sunan Gunung Djati Bandung, Jl. Raya A.H. Nasution No. 105, Cibiru, Bandung, Jawa Barat 40614.
+- Spesifikasi Gedung: Berdiri di atas areal tanah seluas 2.100 m2 dengan bangunan terdiri dari 4 lantai.
+- Telepon Resmi: (022) 7800525.
+
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 5 - Jam Buka & Keanggotaan]
+- Jam Buka Layanan Perpustakaan:
+  * Senin s/d Jumat: 08:00 - 17:30 WIB
+  * Sabtu: 08:00 - 12:00 WIB
+  * Minggu: TUTUP (Libur)
+- Keanggotaan: Seluruh sivitas akademika UIN Sunan Gunung Djati Bandung (Mahasiswa, Dosen, dan Tenaga Kependidikan) telah menjadi anggota perpustakaan tanpa perlu registrasi.
+- Non-Anggota (Masyarakat Umum): Hanya diperkenankan membaca di tempat dan fotokopi sebagian koleksi dengan izin petugas; tidak dapat meminjam koleksi dibawa pulang.
+
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 4 & 6 - Tata Tertib & Aturan Peminjaman]
+- Lokasi Layanan Sirkulasi (Peminjaman & Pengembalian): Lantai 2 Gedung Pusat Perpustakaan UIN Sunan Gunung Djati Bandung.
+- Koleksi yang Dapat Dipinjam: Hanya koleksi Layanan Sirkulasi Lantai 2 yang dikelompokkan menjadi Koleksi Umum (Kelas 000-900) dan Kelas Agama Islam (2X1-2X9), serta koleksi Asia Foundation Corner (Lantai 2).
+- Identitas Wajib: KTM (Kartu Tanda Mahasiswa) telah terintegrasi dengan perpustakaan. Setiap kunjungan wajib memindai KTM pada Komputer Daftar Kunjungan. Setiap transaksi peminjaman wajib menggunakan KTM masing-masing (atau Kartu Pegawai bagi Dosen/Tendik) dan tidak diperkenankan meminjamkan KTM kepada orang lain.
+- Tata Tertib Kunjungan: Wajib berpakaian rapi dan sopan serta menggunakan alas kaki tertutup. Barang bawaan wajib disimpan di loker dan kunci dikembalikan setelah selesai.
+- Batas Jumlah Peminjaman:
+  * Mahasiswa: Maksimal 2 eksemplar per ID anggota.
+  * Dosen & Tenaga Kependidikan: Maksimal 3 eksemplar per ID anggota.
+- Lama Peminjaman: Berlaku selama 7 hari (1 minggu).
+- Perpanjangan Masa Peminjaman: Hanya dapat dilakukan maksimal 1 kali (1x), baik secara mandiri melalui mesin MPS maupun secara online melalui laman OPAC (https://opac.uinsgd.ac.id) pada H-2 sebelum tanggal pengembalian.
+
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 7 - Penggunaan Multi Purpose Station (MPS)]
+- Setiap transaksi peminjaman, pengembalian, dan perpanjangan masa penggunaan koleksi WAJIB melalui mesin Multi Purpose Station (MPS) di Lantai 2 secara mandiri (self-service).
+- Langkah Transaksi di Mesin MPS:
+  1. Pastikan tampilan layar MPS dalam posisi Standby.
+  2. Letakkan buku koleksi di atas area mesin MPS.
+  3. Pilih jenis transaksi yang diinginkan di layar ("Pinjam", "Kembali", atau "Perpanjang").
+  4. Tunggu proses pemindaian dan siapkan KTM.
+  5. Pindai barcode pada punggung KTM.
+  6. Setelah transaksi berhasil, klik ikon Print untuk mendapatkan resi.
+  7. Ambil dan simpan resi (catatan: resi hanya berlaku untuk transaksi peminjaman).
+  8. Harap menjaga jarak dengan pemustaka lain.
+- Penyebab Kegagalan Transaksi MPS: Peminjaman telah melebihi batas maksimal, terdapat keterlambatan pengembalian buku, atau NIM pemustaka belum terdaftar. Jika gagal, segera hubungi petugas sirkulasi.
+
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 8 - Penggunaan Mesin Bookdrop (Pengembalian 24 Jam)]
+- Lokasi & Fungsi Bookdrop: Mesin pengembalian koleksi mandiri yang berlokasi di teras gedung Perpustakaan (sisi kanan dari pintu masuk Perpustakaan). Dapat digunakan 24 jam setiap hari tanpa harus menunggu perpustakaan buka.
+- Langkah Pengembalian via Bookdrop:
+  1. Pastikan tampilan layar Bookdrop dalam posisi Standby.
+  2. Masukkan dan dorong buku satu per satu ke slot pengembalian.
+  3. Jika sudah terdeteksi di layar, masukkan eksemplar selanjutnya.
+  4. Tunggu dan ambil resi bukti pengembalian.
+- Kendala Transaksi Bookdrop: Jika layar bertuliskan "OUT OF SERVICE", buku tidak terdeteksi setelah masuk, atau resi tidak keluar, segera hubungi petugas di nomor +628977322240.
+
+[SUMBER: Panduan Informasi Layanan Perpustakaan UIN SGD Bandung 2023 | Halaman 4 & 16 - Ketentuan Keterlambatan, Denda, dan Kehilangan]
+- Denda Keterlambatan (SK Rektor Nomor 002/Un.05/II.3/KU.01.1/2019): Sebesar Rp 500,- (lima ratus rupiah) per eksemplar per hari, dengan batas denda paling tinggi sejumlah harga pembelian buku yang dipinjam.
+- Cek Riwayat & Denda Online: Dapat dicek dengan login ke OPAC (https://opac.uinsgd.ac.id) menggunakan NIM dan password WiFi kampus (uinbandunghotspot).
+- Kehilangan Koleksi: Apabila koleksi yang dipinjam dihilangkan oleh pengguna, pengguna wajib mengganti koleksi tersebut dengan buku yang sama judul dan pengarangnya, termasuk membayar denda keterlambatan apabila sudah memasuki masa keterlambatan pengembalian.
