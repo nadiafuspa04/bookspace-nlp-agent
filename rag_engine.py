@@ -349,13 +349,75 @@ class LibriyaEngine:
                     time.sleep(1.0)
         return f"Maaf, layanan AI sedang sibuk sementara. Silakan coba kirim ulang ya! ({last_err})"
 
-    def stream_response(self, messages: List[Dict[str, str]]) -> Generator[str, None, None]:
-        full = self.generate_response(messages)
-        words = full.split(" ")
-        for i, w in enumerate(words):
-            yield w + (" " if i < len(words) - 1 else "")
-            time.sleep(0.015)
+    def _deteksi_intent_buku(self, teks: str) -> Optional[Tuple[str, int]]:
+        q = teks.lower().strip()
+        kata_buku = ("buku", "katalog", "opac", "judul", "koleksi", "referensi", "skripsi", "pustaka", "rak", "cariin", "carikan")
+        if not any(k in q for k in kata_buku):
+            return None
+        if any(w in q for w in ("cara pinjam", "cara meminjam", "cara kembali", "mengembalikan", "denda", "perpanjang", "jam buka", "jam operasional", "lokasi", "lantai berapa", "syarat")):
+            return None
+        nums = re.findall(r"\b(\d+)\b", q)
+        jumlah = int(nums[0]) if nums else 20
+        bersih = re.sub(r"\b(\d+|kasih|tolong|tampilkan|carikan|cariin|cari|berikan|minta|daftar|judul|buku|katalog|opac|koleksi|tentang|mengenai|di|perpus|perpustakaan|uin|sgd|bandung|yang|ada|dong|ya|sih|real|time|realtime)\b", " ", q)
+        kata_kunci = " ".join(bersih.split()).strip() or "semua"
+        return kata_kunci, max(5, jumlah)
 
+    def stream_response(self, messages: List[Dict[str, str]]) -> Generator[str, None, None]:
+        if not messages:
+            yield "Halo! Ada yang bisa Libriya bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
+            return
+        latest = messages[-1]["content"]
+
+        # JALUR INSTAN KATALOG OPAC: Langsung tarik & tampilkan tanpa delay LLM!
+        intent_buku = self._deteksi_intent_buku(latest)
+        if intent_buku:
+            kata_kunci, jumlah = intent_buku
+            res_opac = cari_katalog_buku(kata_kunci, jumlah=jumlah)
+            if res_opac.get("ditemukan") and res_opac.get("daftar_buku"):
+                daftar = res_opac["daftar_buku"]
+                yield f"Berikut adalah **{len(daftar)} koleksi asli** dari OPAC Perpustakaan UIN Sunan Gunung Djati Bandung untuk kata kunci **\"{kata_kunci}\"**:\n\n"
+                for idx, b in enumerate(daftar, 1):
+                    yield (
+                        f"{idx}. **{b['judul']}**\n"
+                        f"   - {b['penulis_dan_penerbit']}\n"
+                        f"   - Lokasi: `{b['lokasi_rak_dan_label']}` | Status: {b['ketersediaan_eksemplar']}\n"
+                    )
+                yield f"\n*Sumber: [OPAC Resmi Perpustakaan UIN SGD Bandung]({res_opac['tautan_pencarian_lengkap']})*"
+                return
+
+        # JALUR INSTAN LAYANAN PERPUSTAKAAN: Direct streaming tanpa tools
+        chunks, norm_q = retrieve_relevant_chunks(latest, self.chunks, top_k=2)
+        sys_prompt = self._build_system_prompt(chunks)
+        contents = []
+        for idx, m in enumerate(messages[-6:]):
+            role = "model" if m["role"] == "assistant" else "user"
+            txt = m["content"]
+            if idx == len(messages[-6:]) - 1 and role == "user" and norm_q.lower() != txt.lower():
+                txt = f"{txt}\n(Maksud pertanyaan: {norm_q})"
+            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=txt)]))
+
+        last_err = None
+        for model_name in self.models:
+            try:
+                stream = self.client.models.generate_content_stream(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sys_prompt,
+                        temperature=0.2,
+                        max_output_tokens=4096,
+                    ),
+                )
+                got_text = False
+                for chunk in stream:
+                    if chunk.text:
+                        got_text = True
+                        yield chunk.text
+                if got_text:
+                    return
+            except Exception as exc:
+                last_err = exc
+        yield f"Maaf, layanan AI sedang sibuk sementara. Silakan coba kirim ulang ya! ({last_err})"
     def ask(self, prompt: str, history: Optional[List[Dict[str, str]]] = None) -> str:
         msgs = list(history) if history else []
         if not msgs or msgs[-1].get("content") != prompt:
