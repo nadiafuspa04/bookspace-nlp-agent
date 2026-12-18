@@ -341,7 +341,16 @@ else:
         holder = st.empty()
         holder.markdown('<div class="dots" aria-label="Libriya sedang mengetik"><i></i><i></i><i></i></div>', unsafe_allow_html=True)
         try:
-            text, sources = ask_engine(last["content"], messages[:-1])
+            eng = load_engine() if "load_engine" in globals() else (get_engine() if "get_engine" in globals() else None)
+            if eng is not None and hasattr(eng, "stream_response"):
+                acc = ""
+                for chunk in eng.stream_response(messages):
+                    acc += chunk
+                    holder.markdown(acc + " ▌")
+                holder.markdown(acc)
+                text, sources = normalize(acc)
+            else:
+                text, sources = ask_engine(last["content"], messages[:-1])
             messages.append({"role": "assistant", "content": text, "sources": sources, "time": now()})
         except Exception as err:
             messages.append({"role": "assistant", "error": True, "content": "", "detail": f"{type(err).__name__}: {err}", "time": now()})
