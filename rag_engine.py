@@ -225,3 +225,70 @@ class LibriyaEngine:
             hitung_jadwal_pengembalian,
             cari_katalog_buku,
         ]
+
+        python
+    def _build_system_prompt(self, chunks: List[Dict[str, object]]) -> str:
+        ctx = "\n\n---\n\n".join(f"Sumber: {c['source']}\n{c['content']}" for c in chunks)
+        today = datetime.now().strftime("%Y-%m-%d")
+        return (
+            f"Kamu adalah Libriya ('Your Library, One Conversation Away'), asisten layanan digital Pusat Perpustakaan UIN Sunan Gunung Djati Bandung. Tanggal hari ini: {today}.\n"
+            "Gaya bahasa: ramah, komunikatif, sopan, natural seperti teman kampus, pahami singkatan/slang ('min', 'brp', 'minjem', 'balikin', 'ga', 'perpus', 'cariin'), jawab terstruktur dan ringkas.\n"
+            "Tools (Function Calling):\n"
+            "- Panggil `cari_katalog_buku` setiap kali pengguna mencari judul buku, topik buku, pengarang, atau mengecek ketersediaan koleksi perpustakaan. Tampilkan daftar buku hasil pencarian beserta kode panggil/rak dan sertakan tautan pencarian lengkap OPAC (`tautan_pencarian_lengkap`).\n"
+            "- Panggil `hitung_denda_keterlambatan` jika ditanya hitungan denda spesifik.\n"
+            "- Panggil `hitung_jadwal_pengembalian` jika ditanya tanggal kembali atau batas perpanjangan dari tanggal pinjam tertentu.\n"
+            "Ruang lingkup Libriya mencakup 5 layanan utama Perpustakaan UIN SGD Bandung: (1) Pencarian Katalog Buku OPAC, (2) Peminjaman buku, (3) Pengembalian buku, (4) Jam operasional, dan (5) Lokasi perpustakaan. Tolak sopan topik di luar 5 layanan tersebut.\n"
+            "Jawab HANYA berdasarkan dokumen resmi di bawah dan hasil tool. Jika tidak ada di dokumen, arahkan ke telepon (022) 7800525. Cantumkan sumber di akhir jawaban informatif: *Sumber: [Nama Dokumen/OPAC & Halaman]*\n\n"
+            f"=== KONTEKS DOKUMEN RESMI ===\n{ctx}\n"
+        )
+
+    def generate_response(self, messages: List[Dict[str, str]]) -> str:
+        if not messages:
+            return "Halo! Ada yang bisa Libriya bantu seputar pencarian buku atau layanan Perpustakaan UIN SGD Bandung?"
+        latest = messages[-1]["content"]
+        chunks, norm_q = retrieve_relevant_chunks(latest, self.chunks, top_k=4)
+        sys_prompt = self._build_system_prompt(chunks)
+        contents = []
+        for idx, m in enumerate(messages[-8:]):
+            role = "model" if m["role"] == "assistant" else "user"
+            txt = m["content"]
+            if idx == len(messages[-8:]) - 1 and role == "user" and norm_q.lower() != txt.lower():
+                txt = f"{txt}\n(Maksud pertanyaan: {norm_q})"
+            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=txt)]))
+
+        last_err = None
+        for model_name in self.models:
+            for _ in range(2):
+                try:
+                    res = self.client.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=sys_prompt,
+                            tools=self.tools,
+                            temperature=0.2,
+                        ),
+                    )
+                    if res.text:
+                        return res.text
+                except Exception as exc:
+                    last_err = exc
+                    time.sleep(1.0)
+        return f"Maaf, layanan AI sedang sibuk sementara. Silakan coba kirim ulang ya! ({last_err})"
+
+    def stream_response(self, messages: List[Dict[str, str]]) -> Generator[str, None, None]:
+        full = self.generate_response(messages)
+        words = full.split(" ")
+        for i, w in enumerate(words):
+            yield w + (" " if i < len(words) - 1 else "")
+            time.sleep(0.015)
+
+    def ask(self, prompt: str, history: Optional[List[Dict[str, str]]] = None) -> str:
+        msgs = list(history) if history else []
+        if not msgs or msgs[-1].get("content") != prompt:
+            msgs.append({"role": "user", "content": prompt})
+        return self.generate_response(msgs)
+
+    answer = ask
+    query = ask
+    chat = ask
